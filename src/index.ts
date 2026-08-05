@@ -99,7 +99,8 @@ export function apply(ctx: Context, config: Config) {
   }, true)
 
   config.xargs && ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`)
-    .option('max-args', '-n <count:number>')
+    .option('max-args', '-n <count:posint>')
+    .option('max-args', '-1', { value: 1 })
     .option('delimiter', '-d <delim:string>')
     .option('delimiter', '-b, --br', { value: '<br/>' })
     .option('delimiter', '-m, --msg --message', { value: '<message/>' })

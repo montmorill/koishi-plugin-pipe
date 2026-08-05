@@ -2,6 +2,7 @@ commands:
   xargs:
     options:
       max-args: Use at most max-args arguments per command line.
+      max-args.1: Use at most 1 arguments per command line.
       delimiter: The separator between each command result.
       delimiter.<br/>: Use line break as separator.
       delimiter.<message/>: Send each command as a message.

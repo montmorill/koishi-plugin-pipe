@@ -2,6 +2,7 @@ commands:
   xargs:
     options:
       max-args: 每行命令最多使用的参数数量。
+      max-args.1: 对每个参数运行一次指令。
       delimiter: 每行命令结果之间的分隔符。
       delimiter.<br/>: 使用换行符分隔每行命令。
       delimiter.<message/>: 将每行命令作为消息发送。

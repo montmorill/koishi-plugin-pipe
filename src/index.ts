@@ -6,9 +6,10 @@ export const name = 'pipe'
 export interface Config {
   pipe: boolean
   xargs: boolean
+  echo: string
   separator: string
   arguments: string
-  echo: string
+  terminal: Record<string, Record<string, unknown>>
 }
 
 export const Config: Schema<Config> = Schema.intersect([
@@ -20,6 +21,7 @@ export const Config: Schema<Config> = Schema.intersect([
   Schema.object({
     separator: Schema.string().default('|').description('管道分隔符。'),
     arguments: Schema.string().default('--').description('参数分隔符。'),
+    terminal: Schema.dict(Schema.dict(Schema.any())).default({}).description('末端指令选项。'),
   }).description('高级设置'),
 ])
 
@@ -60,19 +62,21 @@ export function apply(ctx: Context, config: Config) {
     current[current.length - 1].terminator = ''
     argv.tokens = segments.shift() || []
     let elements = await session.execute(clone(argv), true)
-    for (const segment of segments) {
-      argv.tokens = segment
-      const name = argv.tokens[0].content || config.echo
-      const command = session.app.$commander.get(name, session)
+    while (segments.length) {
+      argv.tokens = segments.shift()!
+      argv.name = argv.tokens.shift()!.content || config.echo
       if (argv.tokens.length) {
         argv.tokens[argv.tokens.length - 1].terminator
-          = command.name === 'xargs' ? ` ${config.arguments} ` : ' '
+          = argv.name === 'xargs' ? ` ${config.arguments} ` : ' '
       }
       argv.tokens.push(...Argv.parse(elements.join('')).tokens || [])
       if (argv.tokens.length) {
         const lastToken = argv.tokens[argv.tokens.length - 1]
         lastToken.terminator = lastToken.terminator.trimEnd()
       }
+      // eslint-disable-next-line ts/ban-ts-comment
+      if (!segments.length && argv.name in config.terminal) // @ts-ignore
+        Object.assign(argv.options ??= {}, clone(config.terminal[argv.name]))
       elements = await session.execute(clone(argv), true)
     }
     return elements

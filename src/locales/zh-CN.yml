@@ -1,0 +1,16 @@
+commands:
+  xargs:
+    options:
+      max-args: 每行命令最多使用的参数数量。
+      delimiter: 每行命令结果之间的分隔符。
+      delimiter.<br/>: 使用换行符分隔每行命令。
+      delimiter.<message/>: 将每行命令作为消息发送。
+_config:
+  - pipe: 启用管道。
+    xargs: 启用 xargs 函数。
+    echo: 默认命令。
+    whitelist: 元素白名单。
+  - $desc: 高级设置
+    separator: 管道分隔符。
+    arguments: 参数分隔符。
+    terminal: 终端指令选项。

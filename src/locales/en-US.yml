@@ -1,0 +1,16 @@
+commands:
+  xargs:
+    options:
+      max-args: Use at most max-args arguments per command line.
+      delimiter: The separator between each command result.
+      delimiter.<br/>: Use line break as separator.
+      delimiter.<message/>: Send each command as a message.
+_config:
+  - pipe: Enable pipe.
+    xargs: Enable xargs function.
+    echo: Default command.
+    whitelist: Element whitelist.
+  - $desc: Advanced Settings
+    separator: Pipe separator.
+    arguments: Argument separator.
+    terminal: Options for terminal command.

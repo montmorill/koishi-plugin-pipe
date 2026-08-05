@@ -1,5 +1,7 @@
 import type { Context, Session, Token } from 'koishi'
-import { Argv, clone, Schema } from 'koishi'
+import { Argv, clone, h, Schema } from 'koishi'
+import enUS from './locales/en-US.yml'
+import zhCN from './locales/zh-CN.yml'
 
 export const name = 'pipe'
 
@@ -7,6 +9,7 @@ export interface Config {
   pipe: boolean
   xargs: boolean
   echo: string
+  whitelist: string[]
   separator: string
   arguments: string
   terminal: Record<string, Record<string, unknown>>
@@ -14,18 +17,25 @@ export interface Config {
 
 export const Config: Schema<Config> = Schema.intersect([
   Schema.object({
-    pipe: Schema.boolean().default(true).description('启用管道。'),
-    xargs: Schema.boolean().default(true).description('启用 xargs 函数。'),
-    echo: Schema.string().default('echo').description('默认命令。'),
+    pipe: Schema.boolean().default(true),
+    xargs: Schema.boolean().default(true),
+    echo: Schema.string().default('echo'),
+    whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
   }),
   Schema.object({
-    separator: Schema.string().default('|').description('管道分隔符。'),
-    arguments: Schema.string().default('--').description('参数分隔符。'),
-    terminal: Schema.dict(Schema.dict(Schema.any())).default({}).description('末端指令选项。'),
-  }).description('高级设置'),
-])
+    separator: Schema.string().default('|'),
+    arguments: Schema.string().default('--'),
+    terminal: Schema.dict(Schema.dict(Schema.any())).default({}),
+  }),
+]).i18n({
+  'en-US': enUS._config,
+  'zh-CN': zhCN._config,
+})
 
 export function apply(ctx: Context, config: Config) {
+  ctx.i18n.define('en-US', enUS)
+  ctx.i18n.define('zh-CN', zhCN)
+
   async function resolveInterpolation(argv: Argv, session: Session) {
     const stack = []
     for (const token of argv.tokens || []) {
@@ -88,12 +98,11 @@ export function apply(ctx: Context, config: Config) {
     return next()
   }, true)
 
-  config.xargs && ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`, '转发指令参数', { checkUnknown: true })
-    .option('echo', '-e 显示执行命令。')
-    .option('count', '-n <count:number> 最大执行字段数')
-    .option('count', '-1 对每个字段执行一次。', { value: 1 })
-    .option('message', '-m 将每条结果作为独立消息输出。')
-    .option('join', '-j 直接连接所有执行结果。')
+  config.xargs && ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`)
+    .option('max-args', '-n <count:number>')
+    .option('delimiter', '-d <delim:string>')
+    .option('delimiter', '-b, --br', { value: '<br/>' })
+    .option('delimiter', '-m, --msg --message', { value: '<message/>' })
     .action(({ session, options }, message) => {
       if (!session)
         return Promise.resolve('')
@@ -106,23 +115,17 @@ export function apply(ctx: Context, config: Config) {
       const command = ctx.$commander.get(name.content, session)
       const tokens = Argv.parse(args).tokens || []
       const chunks: (typeof tokens)[] = []
-      const chunkSize = options?.count || tokens.length
+      const chunkSize = options?.['max-args'] || tokens.length
       while (tokens.length)
         chunks.push(tokens.splice(0, chunkSize))
       const promises = chunks.map(async (chunk) => {
         chunk[chunk.length - 1].terminator = ''
         const argv = command.parse({ tokens: [...baseArgs, ...chunk] })
-        const prefix = options?.echo ? `${argv.source}: ` : ''
-        const elements = await session.execute(argv, true)
-        return prefix + elements.join('')
+        return (await session.execute(argv, true)).join('')
       }, true)
-
-      let separator = '<br/>'
-      if (options?.join)
-        separator = ''
-      if (options?.message)
-        separator = '<message/>'
-
-      return Promise.all(promises).then(result => result.join(separator))
+      let delimiter = options?.delimiter ? h.escape(options.delimiter) : ''
+      for (const element of config.whitelist)
+        delimiter = delimiter.replaceAll(h.escape(element), element)
+      return Promise.all(promises).then(result => result.join(delimiter))
     })
 }

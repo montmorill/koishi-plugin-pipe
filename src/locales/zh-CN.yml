@@ -1,5 +1,6 @@
 commands:
   xargs:
+    description: 转发命令参数
     options:
       max-args: 每行命令最多使用的参数数量。
       max-args.1: 对每个参数运行一次指令。

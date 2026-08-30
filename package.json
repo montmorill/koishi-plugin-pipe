@@ -1,7 +1,7 @@
 {
   "name": "koishi-plugin-pipe",
-  "version": "1.0.7",
-  "description": "为 Koishi 添加管道运算符",
+  "version": "1.0.8",
+  "description": "为 Koishi 添加管道运算符和 xargs 指令。",
   "typings": "lib/index.d.ts",
   "license": "MIT",
   "repository": {
@@ -11,7 +11,10 @@
   "keywords": [
     "chatbot",
     "koishi",
-    "plugin"
+    "plugin",
+    "command",
+    "pipe",
+    "xargs"
   ],
   "main": "lib/index.js",
   "files": [

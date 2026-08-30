@@ -102,8 +102,8 @@ export function apply(ctx: Context, config: Config) {
     .option('max-args', '-n <count:posint>')
     .option('max-args', '-1', { value: 1 })
     .option('delimiter', '-d <delim:string>')
-    .option('delimiter', '-b, --br', { value: '<br/>' })
-    .option('delimiter', '-m, --msg --message', { value: '<message/>' })
+    .option('delimiter', '-b, --break', { value: '<br/>' })
+    .option('delimiter', '-m, --message', { value: '<message/>' })
     .action(({ session, options }, message) => {
       if (!session)
         return Promise.resolve('')

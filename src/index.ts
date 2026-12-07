@@ -1,9 +1,11 @@
-import type { Context, Session, Token } from 'koishi'
+import type { Command, Context, Session, Token } from 'koishi'
 import { Argv, clone, h, Schema } from 'koishi'
 import enUS from './locales/en-US.yml'
 import zhCN from './locales/zh-CN.yml'
 
 export const name = 'pipe'
+
+export const inject = ['koishi']
 
 export interface Config {
   pipe: boolean
@@ -92,8 +94,40 @@ export function apply(ctx: Context, config: Config) {
     return elements
   }
 
+  // 解析当前消息调用的命令（与 attach 阶段一样先去掉前缀，支持子命令）。
+  function resolveLeadingCommand(session: Session) {
+    let content = session.stripped.content
+    const value = session.resolve(ctx.koishi.config.prefix)
+    const prefixes = (Array.isArray(value) ? value : [value || ''])
+      .map(source => h.escape(source))
+      .sort()
+      .reverse()
+    for (const prefix of prefixes) {
+      if (!content.startsWith(prefix)) continue
+      content = content.slice(prefix.length)
+      break
+    }
+
+    const segments: string[] = []
+    let command: Command | undefined
+    for (const token of Argv.parse(content).tokens || []) {
+      segments.push(token.content)
+      const resolved = ctx.$commander.resolve(segments.join('.'), session)
+      if (!resolved) break
+      command = resolved
+      if (resolved._arguments.length) break
+    }
+    return command
+  }
+
+  // rawtext 参数会把剩余内容整体原样当作参数（如 exec 的 shell 命令），其中的分隔符不应拆成管道。
+  function takesRawText(session: Session) {
+    return !!resolveLeadingCommand(session)?._arguments
+      .some(decl => decl.type === 'rawtext')
+  }
+
   config.pipe && ctx.middleware(async (session, next) => {
-    if (session.content && session.content.includes(config.separator))
+    if (session.content && session.content.includes(config.separator) && !takesRawText(session))
       return await executeWithPipe(Argv.parse(session.content), session)
     return next()
   }, true)

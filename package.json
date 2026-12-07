@@ -1,6 +1,6 @@
 {
   "name": "koishi-plugin-pipe",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "为 Koishi 添加管道运算符和 xargs 指令。",
   "typings": "lib/index.d.ts",
   "license": "MIT",

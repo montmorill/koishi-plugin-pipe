@@ -8,7 +8,7 @@ export const name = 'pipe'
 export const inject = ['koishi']
 
 export interface Config {
-  pipe: 'always' | 'valid' | 'non-rawtext' | 'non-greedy' | 'none'
+  pipe: 'always' | 'valid' | 'non-greedy' | 'none'
   separator: string
   arguments: string
   echo: string
@@ -21,7 +21,6 @@ export const Config: Schema<Config> = Schema.intersect([
     pipe: Schema.union([
       Schema.const('always'),
       Schema.const('valid'),
-      Schema.const('non-rawtext'),
       Schema.const('non-greedy'),
       Schema.const('none'),
     ]).default('valid'),
@@ -137,10 +136,7 @@ export function apply(ctx: Context, config: Config) {
       // always 以外的模式都要求首指令是一个有效命令
       if (!command)
         return next()
-      // non-rawtext 让出声明了 rawtext 参数的命令（如 exec 的 shell 命令）
-      if (config.pipe === 'non-rawtext' && command._arguments.some(decl => decl.type === 'rawtext'))
-        return next()
-      // non-greedy 让出任何声明了 greedy 参数的命令（text、el 等）
+      // non-greedy 让出任何声明了 greedy 参数的命令（rawtext、text、el 等）
       if (config.pipe === 'non-greedy' && command._arguments.some(decl => decl.type && ctx.$commander.resolveDomain(decl.type).greedy))
         return next()
     }

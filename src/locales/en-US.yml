@@ -11,7 +11,6 @@ _config:
   - pipe: How the pipe operator is handled.
     pipe.always: Always pipe.
     pipe.valid: Pipe only when the first command is valid.
-    pipe.non-rawtext: Pipe only when the first command is valid and has no rawtext argument.
     pipe.non-greedy: Pipe only when the first command is valid and has no greedy argument.
     pipe.none: Never pipe.
     separator: Pipe separator.

@@ -94,8 +94,8 @@ export function apply(ctx: Context, config: Config) {
     return elements
   }
 
-  // 解析当前消息调用的命令（与 attach 阶段一样先去掉前缀，支持子命令）。
-  function resolveLeadingCommand(session: Session) {
+  // 与 attach 阶段一致地去掉命令前缀。
+  function stripCommandPrefix(session: Session) {
     let content = session.stripped.content
     const value = session.resolve(ctx.koishi.config.prefix)
     const prefixes = (Array.isArray(value) ? value : [value || ''])
@@ -107,7 +107,11 @@ export function apply(ctx: Context, config: Config) {
       content = content.slice(prefix.length)
       break
     }
+    return content
+  }
 
+  // 解析去掉前缀后的首指令（支持子命令）。
+  function resolveLeadingCommand(content: string, session: Session) {
     const segments: string[] = []
     let command: Command | undefined
     for (const token of Argv.parse(content).tokens || []) {
@@ -121,15 +125,18 @@ export function apply(ctx: Context, config: Config) {
   }
 
   // rawtext 参数会把剩余内容整体原样当作参数（如 exec 的 shell 命令），其中的分隔符不应拆成管道。
-  function takesRawText(session: Session) {
-    return !!resolveLeadingCommand(session)?._arguments
+  function takesRawText(content: string, session: Session) {
+    return !!resolveLeadingCommand(content, session)?._arguments
       .some(decl => decl.type === 'rawtext')
   }
 
   config.pipe && ctx.middleware(async (session, next) => {
-    if (session.content && session.content.includes(config.separator) && !takesRawText(session))
-      return await executeWithPipe(Argv.parse(session.content), session)
-    return next()
+    if (!session.content || !session.content.includes(config.separator))
+      return next()
+    const content = stripCommandPrefix(session)
+    if (takesRawText(content, session))
+      return next()
+    return await executeWithPipe(Argv.parse(content), session)
   }, true)
 
   config.xargs && ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`)

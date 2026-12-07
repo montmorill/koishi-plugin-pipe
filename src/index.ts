@@ -9,7 +9,6 @@ export const inject = ['koishi']
 
 export interface Config {
   pipe: 'always' | 'valid' | 'non-rawtext' | 'non-greedy' | 'none'
-  xargs: boolean
   echo: string
   whitelist: string[]
   separator: string
@@ -26,7 +25,6 @@ export const Config: Schema<Config> = Schema.intersect([
       Schema.const('non-greedy'),
       Schema.const('none'),
     ]).default('valid'),
-    xargs: Schema.boolean().default(true),
     echo: Schema.string().default('echo'),
     whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
   }),
@@ -149,7 +147,7 @@ export function apply(ctx: Context, config: Config) {
     return await executeWithPipe(Argv.parse(content), session)
   }, true)
 
-  config.xargs && ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`)
+  ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`)
     .option('max-args', '-n <count:posint>')
     .option('max-args', '-1', { value: 1 })
     .option('delimiter', '-d <delim:string>')

@@ -8,7 +8,12 @@ commands:
       delimiter.<br/>: Use line break as separator.
       delimiter.<message/>: Send each command as a message.
 _config:
-  - pipe: Enable pipe.
+  - pipe: How the pipe operator is handled.
+    pipe.always: Always pipe.
+    pipe.valid: Pipe only when the first command is valid.
+    pipe.non-rawtext: Pipe only when the first command is valid and has no rawtext argument.
+    pipe.non-greedy: Pipe only when the first command is valid and has no greedy argument.
+    pipe.none: Never pipe.
     xargs: Enable xargs function.
     echo: Default command.
     whitelist: Element whitelist.

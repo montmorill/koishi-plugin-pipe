@@ -8,7 +8,12 @@ commands:
       delimiter.<br/>: 使用换行符分隔每行命令。
       delimiter.<message/>: 将每行命令作为消息发送。
 _config:
-  - pipe: 启用管道。
+  - pipe: 管道处理方式。
+    pipe.always: 始终作为管道。
+    pipe.valid: 仅当首指令有效时作为管道。
+    pipe.non-rawtext: 仅当首指令有效且未声明 rawtext 参数时作为管道。
+    pipe.non-greedy: 仅当首指令有效且未声明贪婪参数时作为管道。
+    pipe.none: 从不作为管道。
     xargs: 启用 xargs 函数。
     echo: 默认命令。
     whitelist: 元素白名单。

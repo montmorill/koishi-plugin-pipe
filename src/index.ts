@@ -8,7 +8,7 @@ export const name = 'pipe'
 export const inject = ['koishi']
 
 export interface Config {
-  pipe: boolean
+  pipe: 'always' | 'valid' | 'non-rawtext' | 'non-greedy' | 'none'
   xargs: boolean
   echo: string
   whitelist: string[]
@@ -19,7 +19,13 @@ export interface Config {
 
 export const Config: Schema<Config> = Schema.intersect([
   Schema.object({
-    pipe: Schema.boolean().default(true),
+    pipe: Schema.union([
+      Schema.const('always'),
+      Schema.const('valid'),
+      Schema.const('non-rawtext'),
+      Schema.const('non-greedy'),
+      Schema.const('none'),
+    ]).default('valid'),
     xargs: Schema.boolean().default(true),
     echo: Schema.string().default('echo'),
     whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
@@ -124,18 +130,22 @@ export function apply(ctx: Context, config: Config) {
     return command
   }
 
-  // rawtext 参数会把剩余内容整体原样当作参数（如 exec 的 shell 命令），其中的分隔符不应拆成管道。
-  function takesRawText(content: string, session: Session) {
-    return !!resolveLeadingCommand(content, session)?._arguments
-      .some(decl => decl.type === 'rawtext')
-  }
-
-  config.pipe && ctx.middleware(async (session, next) => {
+  config.pipe !== 'none' && ctx.middleware(async (session, next) => {
     if (!session.content || !session.content.includes(config.separator))
       return next()
     const content = stripCommandPrefix(session)
-    if (takesRawText(content, session))
-      return next()
+    if (config.pipe !== 'always') {
+      const command = resolveLeadingCommand(content, session)
+      // always 以外的模式都要求首指令是一个有效命令
+      if (!command)
+        return next()
+      // non-rawtext 让出声明了 rawtext 参数的命令（如 exec 的 shell 命令）
+      if (config.pipe === 'non-rawtext' && command._arguments.some(decl => decl.type === 'rawtext'))
+        return next()
+      // non-greedy 让出任何声明了 greedy 参数的命令（text、el 等）
+      if (config.pipe === 'non-greedy' && command._arguments.some(decl => decl.type && ctx.$commander.resolveDomain(decl.type).greedy))
+        return next()
+    }
     return await executeWithPipe(Argv.parse(content), session)
   }, true)
 

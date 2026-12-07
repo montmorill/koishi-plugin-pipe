@@ -14,9 +14,9 @@ _config:
     pipe.non-rawtext: Pipe only when the first command is valid and has no rawtext argument.
     pipe.non-greedy: Pipe only when the first command is valid and has no greedy argument.
     pipe.none: Never pipe.
-    echo: Default command.
-    whitelist: Element whitelist.
-  - $desc: Advanced Settings
     separator: Pipe separator.
-    arguments: Argument separator.
+    arguments: xargs argument separator.
+    echo: Default command.
+    whitelist: Element whitelist for xargs delimiters.
+  - $desc: Advanced Settings
     terminal: Options for terminal command.

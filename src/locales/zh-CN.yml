@@ -14,9 +14,9 @@ _config:
     pipe.non-rawtext: 仅当首指令有效且未声明 rawtext 参数时作为管道。
     pipe.non-greedy: 仅当首指令有效且未声明贪婪参数时作为管道。
     pipe.none: 从不作为管道。
-    echo: 默认命令。
-    whitelist: 元素白名单。
-  - $desc: 高级设置
     separator: 管道分隔符。
-    arguments: 参数分隔符。
+    arguments: xargs 参数分隔符。
+    echo: 默认命令。
+    whitelist: xargs 分隔符的元素白名单。
+  - $desc: 高级设置
     terminal: 终端指令选项。

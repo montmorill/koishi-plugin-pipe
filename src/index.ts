@@ -9,10 +9,10 @@ export const inject = ['koishi']
 
 export interface Config {
   pipe: 'always' | 'valid' | 'non-rawtext' | 'non-greedy' | 'none'
-  echo: string
-  whitelist: string[]
   separator: string
   arguments: string
+  echo: string
+  whitelist: string[]
   terminal: Record<string, Record<string, unknown>>
 }
 
@@ -25,12 +25,12 @@ export const Config: Schema<Config> = Schema.intersect([
       Schema.const('non-greedy'),
       Schema.const('none'),
     ]).default('valid'),
+    separator: Schema.string().default('|'),
+    arguments: Schema.string().default('--'),
     echo: Schema.string().default('echo'),
     whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
   }),
   Schema.object({
-    separator: Schema.string().default('|'),
-    arguments: Schema.string().default('--'),
     terminal: Schema.dict(Schema.dict(Schema.any())).default({}),
   }),
 ]).i18n({

@@ -14,6 +14,7 @@ _config:
     pipe.non-greedy: 仅当首指令有效且未声明贪婪参数时作为管道。
     pipe.none: 从不作为管道。
     separator: 管道分隔符。
+    skipNewline: 消息包含换行时跳过管道处理。
     arguments: xargs 参数分隔符。
     echo: 默认命令。
     whitelist: xargs 分隔符的元素白名单。

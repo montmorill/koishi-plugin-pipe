@@ -14,6 +14,7 @@ _config:
     pipe.non-greedy: Pipe only when the first command is valid and has no greedy argument.
     pipe.none: Never pipe.
     separator: Pipe separator.
+    skipNewline: Skip piping when the message contains a newline.
     arguments: xargs argument separator.
     echo: Default command.
     whitelist: Element whitelist for xargs delimiters.

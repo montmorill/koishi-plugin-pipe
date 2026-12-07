@@ -10,6 +10,7 @@ export const inject = ['koishi']
 export interface Config {
   pipe: 'always' | 'valid' | 'non-greedy' | 'none'
   separator: string
+  skipNewline: boolean
   arguments: string
   echo: string
   whitelist: string[]
@@ -25,6 +26,7 @@ export const Config: Schema<Config> = Schema.intersect([
       Schema.const('none'),
     ]).default('valid'),
     separator: Schema.string().default('|'),
+    skipNewline: Schema.boolean().default(false),
     arguments: Schema.string().default('--'),
     echo: Schema.string().default('echo'),
     whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
@@ -129,6 +131,9 @@ export function apply(ctx: Context, config: Config) {
 
   config.pipe !== 'none' && ctx.middleware(async (session, next) => {
     if (!session.content || !session.content.includes(config.separator))
+      return next()
+    // 多行消息通常是脚本，跳过管道处理
+    if (config.skipNewline && session.content.includes('\n'))
       return next()
     const content = stripCommandPrefix(session)
     if (config.pipe !== 'always') {

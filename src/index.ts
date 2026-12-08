@@ -7,6 +7,8 @@ export const name = 'pipe'
 
 export const inject = ['koishi']
 
+export const reusable = true
+
 export interface Config {
   pipe: 'always' | 'valid' | 'non-greedy' | 'none'
   separator: string

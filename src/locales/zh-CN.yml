@@ -19,4 +19,4 @@ _config:
     echo: 默认命令。
     whitelist: xargs 分隔符的元素白名单。
   - $desc: 高级设置
-    terminal: 终端指令选项。
+    options: 管道中指令的选项，可用「指令@head」「指令@tail」限定首段或末段，前缀 ! 取反（如 @!head）。

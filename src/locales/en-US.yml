@@ -19,4 +19,4 @@ _config:
     echo: Default command.
     whitelist: Element whitelist for xargs delimiters.
   - $desc: Advanced Settings
-    terminal: Options for terminal command.
+    options: Options for commands in pipelines. Use `command@head` / `command@tail` to target the first or last segment, prefix `!` to negate (e.g. `command@!head`).

@@ -16,6 +16,8 @@ export interface Config {
   arguments: string
   echo: string
   whitelist: string[]
+  options: Record<string, Record<string, unknown>>
+  /** @deprecated use `options` with a `name@tail` key instead */
   terminal: Record<string, Record<string, unknown>>
 }
 
@@ -34,7 +36,8 @@ export const Config: Schema<Config> = Schema.intersect([
     whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
   }),
   Schema.object({
-    terminal: Schema.dict(Schema.dict(Schema.any())).default({}),
+    options: Schema.dict(Schema.dict(Schema.any())).default({}),
+    terminal: Schema.dict(Schema.dict(Schema.any())).default({}).hidden(),
   }),
 ]).i18n({
   'en-US': enUS._config,
@@ -62,6 +65,58 @@ export function apply(ctx: Context, config: Config) {
     }
   }
 
+  type Matcher = (index: number, count: number) => boolean
+
+  // 解析 `name@head` / `name@tail` 位置选择器，`!` 前缀取反（如 `name@!head`）。
+  function parseTarget(key: string): { name: string, match?: Matcher } {
+    const at = key.lastIndexOf('@')
+    if (at < 0) return { name: key }
+    const name = key.slice(0, at)
+    let selector = key.slice(at + 1)
+    const negate = selector.startsWith('!')
+    if (negate) selector = selector.slice(1)
+    let match: Matcher
+    if (selector === 'head') {
+      match = index => index === 0
+    }
+    else if (selector === 'tail') {
+      match = (index, count) => index === count - 1
+    }
+    else {
+      ctx.logger.warn(`Invalid selector "${selector}" in pipe options, expected "head" or "tail".`)
+      return { name: key }
+    }
+    return { name, match: negate ? (index, count) => !match(index, count) : match }
+  }
+
+  const targets = Object.entries(config.options)
+    .map(([key, value]) => ({ ...parseTarget(key), value }))
+
+  // 执行管道中的一段指令，并按 config.options 注入选项。
+  async function executeSegment(argv: Argv, session: Session, index: number, count: number) {
+    const execution = clone(argv)
+    execution.session = session
+    const command = ctx.$commander.resolveCommand(execution)
+    if (command) {
+      const generic: Record<string, unknown> = {}
+      const positional: Record<string, unknown> = {}
+      for (const { name, match, value } of targets) {
+        if (name !== command.name) continue
+        if (match && !match(index, count)) continue
+        Object.assign(match ? positional : generic, value)
+      }
+      // 兼容旧版 terminal 配置，等价于 name@tail
+      if (index === count - 1 && config.terminal[command.name])
+        Object.assign(positional, config.terminal[command.name])
+      // 作为默认值，显式传入的选项优先
+      execution.options ??= {}
+      for (const [key, value] of Object.entries({ ...generic, ...positional })) {
+        execution.options[key] ??= value
+      }
+    }
+    return session.execute(execution, true)
+  }
+
   async function executeWithPipe(argv: Argv, session: Session = argv.session!) {
     await resolveInterpolation(argv, session)
     const segments: Token[][] = [[]]
@@ -79,9 +134,12 @@ export function apply(ctx: Context, config: Config) {
       }
     }
     current[current.length - 1].terminator = ''
+    const count = segments.length
+    let index = 0
     argv.tokens = segments.shift() || []
-    let elements = await session.execute(clone(argv), true)
+    let elements = await executeSegment(argv, session, index, count)
     while (segments.length) {
+      index += 1
       argv.tokens = segments.shift()!
       argv.name = argv.tokens.shift()!.content || config.echo
       if (argv.tokens.length) {
@@ -93,10 +151,7 @@ export function apply(ctx: Context, config: Config) {
         const lastToken = argv.tokens[argv.tokens.length - 1]
         lastToken.terminator = lastToken.terminator.trimEnd()
       }
-      // eslint-disable-next-line ts/ban-ts-comment
-      if (!segments.length && argv.name in config.terminal) // @ts-ignore
-        Object.assign(argv.options ??= {}, clone(config.terminal[argv.name]))
-      elements = await session.execute(clone(argv), true)
+      elements = await executeSegment(argv, session, index, count)
     }
     return elements
   }
@@ -131,24 +186,26 @@ export function apply(ctx: Context, config: Config) {
     return command
   }
 
-  config.pipe !== 'none' && ctx.middleware(async (session, next) => {
-    if (!session.content || !session.content.includes(config.separator))
-      return next()
-    // 多行消息通常是脚本，跳过管道处理
-    if (config.skipNewline && session.content.includes('\n'))
-      return next()
-    const content = stripCommandPrefix(session)
-    if (config.pipe !== 'always') {
-      const command = resolveLeadingCommand(content, session)
-      // always 以外的模式都要求首指令是一个有效命令
-      if (!command)
+  if (config.pipe !== 'none') {
+    ctx.middleware(async (session, next) => {
+      if (!session.content || !session.content.includes(config.separator))
         return next()
-      // non-greedy 让出任何声明了 greedy 参数的命令（rawtext、text、el 等）
-      if (config.pipe === 'non-greedy' && command._arguments.some(decl => decl.type && ctx.$commander.resolveDomain(decl.type).greedy))
+      // 多行消息通常是脚本，跳过管道处理
+      if (config.skipNewline && session.content.includes('\n'))
         return next()
-    }
-    return await executeWithPipe(Argv.parse(content), session)
-  }, true)
+      const content = stripCommandPrefix(session)
+      if (config.pipe !== 'always') {
+        const command = resolveLeadingCommand(content, session)
+        // always 以外的模式都要求首指令是一个有效命令
+        if (!command)
+          return next()
+        // non-greedy 让出任何声明了 greedy 参数的命令（rawtext、text、el 等）
+        if (config.pipe === 'non-greedy' && command._arguments.some(decl => decl.type && ctx.$commander.resolveDomain(decl.type).greedy))
+          return next()
+      }
+      return await executeWithPipe(Argv.parse(content), session)
+    }, true)
+  }
 
   ctx.command(`xargs <command:text> ${config.arguments} <arguments:text>`)
     .option('max-args', '-n <count:posint>')

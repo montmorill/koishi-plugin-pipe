@@ -8,15 +8,15 @@ commands:
       delimiter.<br/>: Use line break as separator.
       delimiter.<message/>: Send each command as a message.
 _config:
-  - pipe: How the pipe operator is handled.
-    pipe.always: Always pipe.
-    pipe.valid: Pipe only when the first command is valid.
-    pipe.non-greedy: Pipe only when the first command is valid and has no greedy argument.
-    pipe.none: Never pipe.
-    separator: Pipe separator.
-    skipNewline: Skip piping when the message contains a newline.
-    arguments: xargs argument separator.
-    echo: Default command.
-    whitelist: Element whitelist for xargs delimiters.
-  - $desc: Advanced Settings
-    options: Options for commands in pipelines. Use `command@head` / `command@tail` to target the first or last segment, prefix `!` to negate (e.g. `command@!head`).
+  pipe: How the pipe operator is handled.
+  pipe.always: Always pipe.
+  pipe.valid: Pipe only when the first command is valid.
+  pipe.non-greedy: Pipe only when the first command is valid and has no greedy argument.
+  pipe.greedy: Pipe only when both the first and last commands are valid; the middle is passed to the first command unchanged.
+  pipe.none: Never pipe.
+  separator: Pipe separator.
+  skipNewline: Skip piping when the message contains a newline.
+  arguments: xargs argument separator.
+  echo: Default command.
+  whitelist: Element whitelist for xargs delimiters.
+  options: Options for commands in pipelines. Use `command@head` / `command@tail` to target the first or last segment, prefix `!` to negate (e.g. `command@!head`).

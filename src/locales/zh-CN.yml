@@ -8,15 +8,15 @@ commands:
       delimiter.<br/>: 使用换行符分隔每行命令。
       delimiter.<message/>: 将每行命令作为消息发送。
 _config:
-  - pipe: 管道处理方式。
-    pipe.always: 始终作为管道。
-    pipe.valid: 仅当首指令有效时作为管道。
-    pipe.non-greedy: 仅当首指令有效且未声明贪婪参数时作为管道。
-    pipe.none: 从不作为管道。
-    separator: 管道分隔符。
-    skipNewline: 消息包含换行时跳过管道处理。
-    arguments: xargs 参数分隔符。
-    echo: 默认命令。
-    whitelist: xargs 分隔符的元素白名单。
-  - $desc: 高级设置
-    options: 管道中指令的选项，可用「指令@head」「指令@tail」限定首段或末段，前缀 ! 取反（如 @!head）。
+  pipe: 管道处理方式。
+  pipe.always: 始终作为管道。
+  pipe.valid: 仅当首指令有效时作为管道。
+  pipe.non-greedy: 仅当首指令有效且未声明贪婪参数时作为管道。
+  pipe.greedy: 仅当首尾指令都有效时作为管道，中间内容整体传给首指令。
+  pipe.none: 从不作为管道。
+  separator: 管道分隔符。
+  skipNewline: 消息包含换行时跳过管道处理。
+  arguments: xargs 参数分隔符。
+  echo: 默认命令。
+  whitelist: xargs 分隔符的元素白名单。
+  options: 管道中指令的选项，可用「指令@head」「指令@tail」限定首段或末段，前缀 ! 取反（如 @!head）。

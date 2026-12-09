@@ -10,36 +10,30 @@ export const inject = ['koishi']
 export const reusable = true
 
 export interface Config {
-  pipe: 'always' | 'valid' | 'non-greedy' | 'none'
+  pipe: 'always' | 'valid' | 'non-greedy' | 'greedy' | 'none'
   separator: string
   skipNewline: boolean
   arguments: string
   echo: string
   whitelist: string[]
   options: Record<string, Record<string, unknown>>
-  /** @deprecated use `options` with a `name@tail` key instead */
-  terminal: Record<string, Record<string, unknown>>
 }
 
-export const Config: Schema<Config> = Schema.intersect([
-  Schema.object({
-    pipe: Schema.union([
-      Schema.const('always'),
-      Schema.const('valid'),
-      Schema.const('non-greedy'),
-      Schema.const('none'),
-    ]).default('valid'),
-    separator: Schema.string().default('|'),
-    skipNewline: Schema.boolean().default(false),
-    arguments: Schema.string().default('--'),
-    echo: Schema.string().default('echo'),
-    whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
-  }),
-  Schema.object({
-    options: Schema.dict(Schema.dict(Schema.any())).default({}),
-    terminal: Schema.dict(Schema.dict(Schema.any())).default({}).hidden(),
-  }),
-]).i18n({
+export const Config: Schema<Config> = Schema.object({
+  pipe: Schema.union([
+    Schema.const('always'),
+    Schema.const('valid'),
+    Schema.const('non-greedy'),
+    Schema.const('greedy'),
+    Schema.const('none'),
+  ]).default('valid'),
+  separator: Schema.string().default('|'),
+  skipNewline: Schema.boolean().default(false),
+  arguments: Schema.string().default('--'),
+  echo: Schema.string().default('echo'),
+  whitelist: Schema.array(Schema.string()).default(['<br/>', '<message/>']),
+  options: Schema.dict(Schema.dict(Schema.any())).default({}),
+}).i18n({
   'en-US': enUS._config,
   'zh-CN': zhCN._config,
 })
@@ -105,9 +99,6 @@ export function apply(ctx: Context, config: Config) {
         if (match && !match(index, count)) continue
         Object.assign(match ? positional : generic, value)
       }
-      // 兼容旧版 terminal 配置，等价于 name@tail
-      if (index === count - 1 && config.terminal[command.name])
-        Object.assign(positional, config.terminal[command.name])
       // 作为默认值，显式传入的选项优先
       execution.options ??= {}
       for (const [key, value] of Object.entries({ ...generic, ...positional })) {
@@ -117,11 +108,24 @@ export function apply(ctx: Context, config: Config) {
     return session.execute(execution, true)
   }
 
-  async function executeWithPipe(argv: Argv, session: Session = argv.session!) {
-    await resolveInterpolation(argv, session)
+  // greedy 模式只在最后一个 separator 处切分，前面的内容整体交给首指令。
+  function splitSegments(tokens: Token[]) {
+    if (config.pipe === 'greedy') {
+      for (let i = tokens.length - 1; i >= 0; i--) {
+        const token = tokens[i]
+        if (token.quoted || !token.content.startsWith(config.separator)) continue
+        const left = tokens.slice(0, i)
+        const right = tokens.slice(i + 1)
+        const rest = token.content.slice(config.separator.length)
+        if (rest) right.unshift({ ...token, content: rest })
+        if (left.length) left[left.length - 1] = { ...left[left.length - 1], terminator: '' }
+        return [left, right]
+      }
+      return [tokens]
+    }
     const segments: Token[][] = [[]]
     let current = segments[0]
-    for (const token of argv.tokens || []) {
+    for (const token of tokens) {
       if (!token.quoted && token.content.startsWith(config.separator)) {
         current[current.length - 1].terminator = ''
         segments.push(current = [])
@@ -133,7 +137,15 @@ export function apply(ctx: Context, config: Config) {
         current.push(token)
       }
     }
-    current[current.length - 1].terminator = ''
+    return segments
+  }
+
+  async function executeWithPipe(argv: Argv, session: Session = argv.session!) {
+    await resolveInterpolation(argv, session)
+    const segments = splitSegments(argv.tokens || [])
+    const tail = segments[segments.length - 1]
+    if (tail.length)
+      tail[tail.length - 1].terminator = ''
     const count = segments.length
     let index = 0
     argv.tokens = segments.shift() || []
@@ -172,11 +184,11 @@ export function apply(ctx: Context, config: Config) {
     return content
   }
 
-  // 解析去掉前缀后的首指令（支持子命令）。
-  function resolveLeadingCommand(content: string, session: Session) {
+  // 解析首指令（支持子命令）。
+  function resolveLeadingCommand(tokens: Token[], session: Session) {
     const segments: string[] = []
     let command: Command | undefined
-    for (const token of Argv.parse(content).tokens || []) {
+    for (const token of tokens) {
       segments.push(token.content)
       const resolved = ctx.$commander.resolve(segments.join('.'), session)
       if (!resolved) break
@@ -194,16 +206,24 @@ export function apply(ctx: Context, config: Config) {
       if (config.skipNewline && session.content.includes('\n'))
         return next()
       const content = stripCommandPrefix(session)
+      const argv = Argv.parse(content)
       if (config.pipe !== 'always') {
-        const command = resolveLeadingCommand(content, session)
+        const command = resolveLeadingCommand(argv.tokens || [], session)
         // always 以外的模式都要求首指令是一个有效命令
         if (!command)
           return next()
         // non-greedy 让出任何声明了 greedy 参数的命令（rawtext、text、el 等）
         if (config.pipe === 'non-greedy' && command._arguments.some(decl => decl.type && ctx.$commander.resolveDomain(decl.type).greedy))
           return next()
+        // greedy 要求末段也是有效指令，中间内容整体交给首指令
+        if (config.pipe === 'greedy') {
+          const segments = splitSegments(argv.tokens || [])
+          const last = segments[segments.length - 1]
+          if (segments.length < 2 || !last.length || !resolveLeadingCommand(last, session))
+            return next()
+        }
       }
-      return await executeWithPipe(Argv.parse(content), session)
+      return await executeWithPipe(argv, session)
     }, true)
   }
 
